@@ -1,0 +1,61 @@
+
+  Summary Results
+   Xprop Property Summary: FXP
+   -----------------------
+   > Assertion
+     - # found        : 4
+     - # proven       : 4
+
+
+  Verbose Results
+   Xprop Property Verbose List:
+   ----------------------------
+   > Assertion
+     # Assertion: 4
+     > ID: [58] proven 
+      - name          : _fxp_1_out_empty_0
+      - type          : assert
+      - expression    : NOX( empty )
+      - usage         : assert
+      - update_time   : 23:23:25 - Dec 03
+      - elapsed_time  : 00:00:02
+      - converge_time : 00:00:02
+      - location      : ../RTL/async_fifo.sv:152
+      - engine        : t1
+
+     > ID: [59] proven 
+      - name          : _fxp_1_out_full_1
+      - type          : assert
+      - expression    : NOX( full )
+      - usage         : assert
+      - update_time   : 23:23:25 - Dec 03
+      - elapsed_time  : 00:00:02
+      - converge_time : 00:00:02
+      - location      : ../RTL/async_fifo.sv:103
+      - engine        : t1
+
+     > ID: [60] proven 
+      - name          : _fxp_1_out_half_empty_2
+      - type          : assert
+      - expression    : NOX( half_empty )
+      - usage         : assert
+      - update_time   : 23:23:25 - Dec 03
+      - elapsed_time  : 00:00:02
+      - converge_time : 00:00:02
+      - location      : ../RTL/async_fifo.sv:153
+      - engine        : t1
+
+     > ID: [61] proven 
+      - name          : _fxp_1_out_half_full_3
+      - type          : assert
+      - expression    : NOX( half_full )
+      - usage         : assert
+      - update_time   : 23:23:25 - Dec 03
+      - elapsed_time  : 00:00:02
+      - converge_time : 00:00:02
+      - location      : ../RTL/async_fifo.sv:104
+      - engine        : t1
+
+
+
+

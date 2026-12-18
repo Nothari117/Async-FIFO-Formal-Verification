@@ -1,0 +1,205 @@
+module async_fifo_assert;
+
+// ================================================================
+// 1) WRITE POINTER NEXT-STATE CHECK
+// ================================================================
+
+property P_WR_PTR_NEXT;
+  async_fifo.wr_ptr_bin_next ==
+    (async_fifo.wr_en && !async_fifo.full
+      ? async_fifo.wr_ptr_bin + 1
+      : async_fifo.wr_ptr_bin);
+endproperty
+
+ASSERT_WR_PTR_NEXT:
+  assert property (@(posedge async_fifo.wr_clk)
+    disable iff (!async_fifo.wr_rst_n)
+      P_WR_PTR_NEXT
+  );
+
+
+// ================================================================
+// 2) READ POINTER NEXT-STATE CHECK
+// ================================================================
+
+property P_RD_PTR_NEXT;
+  async_fifo.rd_ptr_bin_next ==
+    (async_fifo.rd_en && !async_fifo.empty
+      ? async_fifo.rd_ptr_bin + 1
+      : async_fifo.rd_ptr_bin);
+endproperty
+
+ASSERT_RD_PTR_NEXT:
+  assert property (@(posedge async_fifo.rd_clk)
+    disable iff (!async_fifo.rd_rst_n)
+      P_RD_PTR_NEXT
+  );
+
+
+// ================================================================
+// 3) FULL FLAG CORRECTNESS
+// ================================================================
+
+property P_FULL_CORRECT;
+  async_fifo.full ==
+    (async_fifo.wr_occupancy >= async_fifo.DEPTH);
+endproperty
+
+ASSERT_FULL_CORRECT:
+  assert property (@(posedge async_fifo.wr_clk) P_FULL_CORRECT );
+
+
+// ================================================================
+// 4) EMPTY FLAG CORRECTNESS
+// ================================================================
+
+property P_EMPTY_CORRECT;
+  async_fifo.empty ==
+    (async_fifo.rd_occupancy == 0);
+endproperty
+
+ASSERT_EMPTY_CORRECT:
+  assert property (@(posedge async_fifo.rd_clk) P_EMPTY_CORRECT );
+
+
+// ================================================================
+// 5) SYNC CHECKS (rd_ptr into wr_clk domain)
+ //================================================================
+
+genvar i;
+generate
+  for (i = 0; i < async_fifo.PTR_WIDTH; i++) begin
+
+    property P_RD_PTR_SYNC;
+      async_fifo.rd_ptr_gray_sync2[i]
+        == $past(async_fifo.rd_ptr_gray_sync1[i]);
+    endproperty
+
+    ASSERT_RD_PTR_SYNC:
+      assert property (@(posedge async_fifo.wr_clk)
+        disable iff (!async_fifo.wr_rst_n)
+          P_RD_PTR_SYNC
+      );
+
+  end
+endgenerate
+
+
+// ================================================================
+// 6) SYNC CHECKS (wr_ptr into rd_clk domain)
+// ================================================================
+
+generate
+  for (i = 0; i < async_fifo.PTR_WIDTH; i++) begin
+
+    property P_WR_PTR_SYNC;
+      async_fifo.wr_ptr_gray_sync2[i]
+        == $past(async_fifo.wr_ptr_gray_sync1[i]);
+    endproperty
+
+    ASSERT_WR_PTR_SYNC:
+      assert property (@(posedge async_fifo.rd_clk)
+        disable iff (!async_fifo.rd_rst_n)
+          P_WR_PTR_SYNC
+      );
+
+  end
+endgenerate
+
+// ---------------------------------------------------------------
+  // 7) Gray-code conversion round-trip property (sanity)
+  // ---------------------------------------------------------------
+  property P_GRAY_ROUNDTRIP_WR;
+    logic [async_fifo.PTR_WIDTH-1:0] bin;
+    (1, bin = async_fifo.wr_ptr_bin) |-> 
+       async_fifo.bin2gray(async_fifo.gray2bin(async_fifo.wr_ptr_gray)) == async_fifo.wr_ptr_gray;
+  endproperty
+  A_GRAY_ROUNDTRIP_WR: assert property (@(posedge async_fifo.wr_clk) P_GRAY_ROUNDTRIP_WR);
+
+  property P_GRAY_ROUNDTRIP_RD;
+    logic [async_fifo.PTR_WIDTH-1:0] bin;
+    (1, bin = async_fifo.rd_ptr_bin) |->
+       async_fifo.bin2gray(async_fifo.gray2bin(async_fifo.rd_ptr_gray)) == async_fifo.rd_ptr_gray;
+  endproperty
+  A_GRAY_ROUNDTRIP_RD: assert property (@(posedge async_fifo.rd_clk) P_GRAY_ROUNDTRIP_RD);
+
+  // ---------------------------------------------------------------
+  // 8) Synchronised Gray pointers change by at most 1 bit (key Gray property)
+  // ---------------------------------------------------------------
+  property P_GRAY_ONE_BIT_CHANGE_WR;
+    !$isunknown(async_fifo.wr_ptr_gray) |->
+      $onehot0( async_fifo.wr_ptr_gray ^ $past(async_fifo.wr_ptr_gray) );
+  endproperty
+  A_GRAY_ONE_BIT_CHANGE_WR: assert property (@(posedge async_fifo.wr_clk) disable iff(!async_fifo.wr_rst_n) P_GRAY_ONE_BIT_CHANGE_WR);
+
+  property P_GRAY_ONE_BIT_CHANGE_RD;
+    !$isunknown(async_fifo.rd_ptr_gray) |->
+      $onehot0( async_fifo.rd_ptr_gray ^ $past(async_fifo.rd_ptr_gray) );
+  endproperty
+  A_GRAY_ONE_BIT_CHANGE_RD: assert property (@(posedge async_fifo.rd_clk) disable iff(!async_fifo.rd_rst_n) P_GRAY_ONE_BIT_CHANGE_RD);
+
+  // ---------------------------------------------------------------
+  // 9) Full condition using Gray pointers 
+  // ---------------------------------------------------------------
+  property P_FULL_GRAY_SAFE;
+    async_fifo.full == 
+      (async_fifo.wr_ptr_gray == { ~async_fifo.rd_ptr_gray_sync2[async_fifo.PTR_WIDTH-1-:2],
+                                   async_fifo.rd_ptr_gray_sync2[async_fifo.PTR_WIDTH-3:0] });
+  endproperty
+  A_FULL_GRAY_SAFE: assert property (@(posedge async_fifo.wr_clk) disable iff(!async_fifo.wr_rst_n) P_FULL_GRAY_SAFE);
+
+  // ---------------------------------------------------------------
+  // 10) Empty condition using Gray pointers
+  // ---------------------------------------------------------------
+  property P_EMPTY_GRAY_SAFE;
+    async_fifo.empty == (async_fifo.rd_ptr_gray == async_fifo.wr_ptr_gray_sync2);
+  endproperty
+  A_EMPTY_GRAY_SAFE: assert property (@(posedge async_fifo.rd_clk) disable iff(!async_fifo.rd_rst_n) P_EMPTY_GRAY_SAFE);
+
+  // ---------------------------------------------------------------
+  // 11) Write pointer MSB toggles exactly when wrapping
+  // ---------------------------------------------------------------
+  property P_WR_WRAP_TOGGLE;
+    (async_fifo.wr_ptr_bin[async_fifo.ADDR_WIDTH-1:0] == '1) && async_fifo.wr_en && !async_fifo.full
+    |=> (async_fifo.wr_ptr_bin[async_fifo.PTR_WIDTH-1] == !async_fifo.wr_ptr_bin_next[async_fifo.PTR_WIDTH-1]);
+  endproperty
+  A_WR_WRAP_TOGGLE: assert property (@(posedge async_fifo.wr_clk) disable iff(!async_fifo.wr_rst_n) P_WR_WRAP_TOGGLE);
+
+  // ---------------------------------------------------------------
+  // 12) Data stability: read data stable when empty is false and no read
+  // ---------------------------------------------------------------
+  property P_RD_DATA_STABLE;
+    !async_fifo.empty && !async_fifo.rd_en |=> $stable(async_fifo.rd_data);
+  endproperty
+  A_RD_DATA_STABLE: assert property (@(posedge async_fifo.rd_clk) disable iff(!async_fifo.rd_rst_n) P_RD_DATA_STABLE);
+
+  // ---------------------------------------------------------------
+  // 13) No write data loss - data written must appear on read side eventually
+  // ---------------------------------------------------------------
+  sequence S_WRITE(item);
+    async_fifo.wr_en && !async_fifo.full ##1 async_fifo.wr_ptr_bin == $past(async_fifo.wr_ptr_bin)+1;
+  endsequence
+  property P_WRITE_TO_READ(item);
+    logic [async_fifo.DATA_WIDTH-1:0] data;
+    (S_WRITE(data), data = async_fifo.wr_data) |-> 
+      ##[0:$] (async_fifo.rd_en && async_fifo.rd_data == data);
+  endproperty
+  A_WRITE_TO_READ: assert property (@(posedge async_fifo.rd_clk) disable iff(!async_fifo.rd_rst_n) P_WRITE_TO_READ(async_fifo.wr_data));
+
+  // ---------------------------------------------------------------
+  // 14) Simultaneous read & write when FIFO has exactly 1 element
+  // ---------------------------------------------------------------
+  property P_SIMULTANEOUS_RW_ONE_ELEMENT;
+    (async_fifo.wr_en && !async_fifo.full) && (async_fifo.rd_en && !async_fifo.empty) && 
+    (async_fifo.wr_occupancy == 1) |=> async_fifo.rd_occupancy == 1;
+  endproperty
+  A_SIMULTANEOUS_RW_ONE_ELEMENT: assert property (@(posedge async_fifo.rd_clk) P_SIMULTANEOUS_RW_ONE_ELEMENT);
+
+  // ---------------------------------------------------------------
+  // 15) Half-full / half-empty flags monotonicity
+  // ---------------------------------------------------------------
+  property P_HALF_FULL_MONOTONIC;
+    async_fifo.half_full && async_fifo.wr_en && !async_fifo.full |=> async_fifo.half_full;
+  endproperty
+  A_HALF_FULL_MONOTONIC: assert property (@(posedge async_fifo.wr_clk) disable iff(!async_fifo.wr_rst_n) P_HALF_FULL_MONOTONIC);
+endmodule

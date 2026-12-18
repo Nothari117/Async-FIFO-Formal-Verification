@@ -1,0 +1,113 @@
+module async_fifo_cover;
+
+// --------------------------------------------------------------
+// 1) FIFO comes out of reset (write side)
+// --------------------------------------------------------------
+
+property P_WR_RESET_RELEASED;
+  async_fifo.wr_rst_n;
+endproperty
+
+COVER_WR_RESET_RELEASED:
+  cover property (@(posedge async_fifo.wr_clk)
+    P_WR_RESET_RELEASED
+  );
+
+
+// --------------------------------------------------------------
+// 2) FIFO comes out of reset (read side)
+// --------------------------------------------------------------
+
+property P_RD_RESET_RELEASED;
+  async_fifo.rd_rst_n;
+endproperty
+
+COVER_RD_RESET_RELEASED:
+  cover property (@(posedge async_fifo.rd_clk)
+    P_RD_RESET_RELEASED
+  );
+
+
+// --------------------------------------------------------------
+// 3) Observe at least one successful write
+// --------------------------------------------------------------
+
+property P_ONE_WRITE;
+  async_fifo.wr_en && !async_fifo.full;
+endproperty
+
+COVER_ONE_WRITE:
+  cover property (@(posedge async_fifo.wr_clk)
+    P_ONE_WRITE
+  );
+
+
+// --------------------------------------------------------------
+// 4) Observe at least one successful read
+// --------------------------------------------------------------
+
+property P_ONE_READ;
+  async_fifo.rd_en && !async_fifo.empty;
+endproperty
+
+COVER_ONE_READ:
+  cover property (@(posedge async_fifo.rd_clk)
+    P_ONE_READ
+  );
+
+
+// --------------------------------------------------------------
+// 5) FULL flag asserted at least once (shallow)
+// --------------------------------------------------------------
+
+property P_FULL_HIT;
+  async_fifo.full;
+endproperty
+
+COVER_FULL_HIT:
+  cover property (@(posedge async_fifo.wr_clk)
+    P_FULL_HIT
+  );
+
+
+// --------------------------------------------------------------
+// 6) EMPTY flag asserted at least once (shallow)
+// --------------------------------------------------------------
+
+property P_EMPTY_HIT;
+  async_fifo.empty;
+endproperty
+
+COVER_EMPTY_HIT:
+  cover property (@(posedge async_fifo.rd_clk)
+    P_EMPTY_HIT
+  );
+
+// 7) Cover FIFO going from empty ? full (deep coverage)
+  cover property (@(posedge async_fifo.wr_clk)
+    async_fifo.empty ##1 !async_fifo.empty[->1] ##[1:$] async_fifo.full);
+
+  // 8) Cover FIFO going from full ? empty
+  cover property (@(posedge async_fifo.rd_clk)
+    async_fifo.full ##1 !async_fifo.full[->1] ##[1:$] async_fifo.empty);
+
+  // 9) Cover wrap-around of pointers (MSB toggle)
+  cover property (@(posedge async_fifo.wr_clk)
+    async_fifo.wr_en && !async_fifo.full && 
+    (async_fifo.wr_ptr_bin[async_fifo.ADDR_WIDTH-1:0] == {async_fifo.ADDR_WIDTH{1'b1}}));
+
+  // 10) Cover simultaneous read & write when not empty and not full
+  cover property (@(posedge async_fifo.wr_clk)
+    async_fifo.wr_en && async_fifo.rd_en && !async_fifo.empty && !async_fifo.full);
+
+  // 11) Cover half_full and half_empty both asserted (should never happen)
+  cover property (@(posedge async_fifo.wr_clk) async_fifo.half_full && async_fifo.half_empty);
+
+  // 12) Cover read pointer Gray synchroniser actually metastability-resolved (2-stage)
+  cover property (@(posedge async_fifo.wr_clk)
+    async_fifo.rd_ptr_gray_sync1 != async_fifo.rd_ptr_gray_sync2);
+
+  // 13) Cover maximum theoretical occupancy (DEPTH-1)
+  cover property (@(posedge async_fifo.wr_clk)
+    async_fifo.wr_occupancy == async_fifo.DEPTH-1);
+endmodule

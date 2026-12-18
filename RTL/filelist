@@ -1,0 +1,5 @@
+../RTL/async_fifo.sv
+../RTL/async_fifo_assume.sva
+../RTL/async_fifo_assert.sva
+../RTL/async_fifo_cover.sva
+../RTL/bind_file.sva

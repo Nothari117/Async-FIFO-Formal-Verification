@@ -1,0 +1,46 @@
+module async_fifo_assume;
+
+// Never write when full
+property P_NO_WRITE_WHEN_FULL;
+  async_fifo.wr_en |-> !async_fifo.full;
+endproperty
+
+ASSUME_NO_WRITE_WHEN_FULL:
+  assume property (@(posedge async_fifo.wr_clk)
+    disable iff (!async_fifo.wr_rst_n)
+      P_NO_WRITE_WHEN_FULL
+  );
+
+
+// Never read when empty
+property P_NO_READ_WHEN_EMPTY;
+  async_fifo.rd_en |-> !async_fifo.empty;
+endproperty
+
+ASSUME_NO_READ_WHEN_EMPTY:
+  assume property (@(posedge async_fifo.rd_clk)
+    disable iff (!async_fifo.rd_rst_n)
+      P_NO_READ_WHEN_EMPTY
+  );
+
+// Clocks are alive (basic liveness assumption)
+  property P_CLK_ALIVE_WR;  $rose(async_fifo.wr_clk) |-> 1; endproperty
+  assume property (@(posedge async_fifo.wr_clk) P_CLK_ALIVE_WR);
+  property P_CLK_ALIVE_RD;  $rose(async_fifo.rd_clk) |-> 1; endproperty
+  assume property (@(posedge async_fifo.rd_clk) P_CLK_ALIVE_RD);
+
+  // Reset is synchronous and at least 2 cycles long
+  property P_RESET_MIN_2_CYC;
+    !async_fifo.wr_rst_n |-> ##1 !async_fifo.wr_rst_n;
+  endproperty
+  ASSUME_RESET_MIN_2_CYC_WR: assume property (@(posedge async_fifo.wr_clk) P_RESET_MIN_2_CYC);
+  ASSUME_RESET_MIN_2_CYC_RD: assume property (@(posedge async_fifo.rd_clk) !async_fifo.rd_rst_n |-> ##1 !async_fifo.rd_rst_n);
+
+  //  No X/Z on control inputs
+  property P_NO_XZ_CTRL;
+    !$isunknown({async_fifo.wr_en, async_fifo.rd_en, async_fifo.wr_rst_n, async_fifo.rd_rst_n});
+  endproperty
+  ASSUME_NO_XZ_CTRL: assume property (@(posedge async_fifo.wr_clk or posedge async_fifo.rd_clk) P_NO_XZ_CTRL);
+
+
+endmodule

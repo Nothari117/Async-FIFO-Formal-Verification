@@ -1,0 +1,3 @@
+bind async_fifo async_fifo_assume  u_async_fifo_assume();
+bind async_fifo async_fifo_assert  u_async_fifo_assert();
+bind async_fifo async_fifo_cover   u_async_fifo_cover();
